@@ -1,0 +1,15 @@
+PySide6>=6.6.0
+numpy>=1.26.0
+sounddevice>=0.4.6
+pedalboard>=0.9.0
+opencv-python>=4.9.0
+qrcode[pil]>=7.4.2
+fastapi>=0.110.0
+uvicorn[standard]>=0.29.0
+pydantic>=2.6.0
+cryptography>=42.0.0
+yt-dlp>=2024.4.9
+librosa>=0.10.1
+demucs>=4.0.1
+syncedlyrics>=1.0.1
+static-ffmpeg>=2.7
