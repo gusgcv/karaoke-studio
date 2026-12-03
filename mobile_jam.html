@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Karaokê Jam • Sala & Mesa Host</title>
+<style>
+  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+  body {
+    margin: 0; background: #09090D; color: #F3F4F6;
+    display: flex; flex-direction: column; min-height: 100vh; padding: 14px;
+  }
+  .header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding-bottom: 12px; border-bottom: 1px solid #1F1F2E; margin-bottom: 12px;
+  }
+  .badge {
+    background: #24173D; color: #C4B5FD; border: 1px solid #7C3AED;
+    padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 800; letter-spacing: 1px;
+  }
+  .user-pill {
+    background: #171722; border: 1px solid #2E2E42; color: #E9D5FF;
+    padding: 5px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  .tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+  .tab-btn {
+    flex: 1; padding: 10px; border-radius: 10px; border: 1px solid #262638;
+    background: #12121A; color: #9CA3AF; font-size: 13px; font-weight: 700; cursor: pointer;
+  }
+  .tab-btn.active {
+    background: #24173D; border-color: #8B5CF6; color: #FFFFFF;
+  }
+  .card {
+    background: #12121A; border: 1px solid #232334; border-radius: 14px;
+    padding: 14px; margin-bottom: 14px;
+  }
+  .title { color: #A78BFA; font-size: 11px; font-weight: 700; letter-spacing: 1px; margin-bottom: 8px; text-transform: uppercase; }
+  .lyrics-box {
+    background: #161324; border: 1px solid #3B2766; border-radius: 12px;
+    padding: 14px; text-align: center; min-height: 78px;
+    display: flex; flex-direction: column; justify-content: center;
+  }
+  .lyric-now { font-size: 17px; font-weight: 800; color: #FFFFFF; line-height: 1.3; }
+  .lyric-next { font-size: 13px; font-weight: 600; color: #A78BFA; margin-top: 6px; }
+  .react-bar {
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 10px;
+  }
+  .react-btn {
+    background: #1A1A28; border: 1px solid #2E2E46; border-radius: 10px;
+    padding: 10px 0; font-size: 22px; cursor: pointer; transition: transform 0.08s, background 0.15s;
+  }
+  .react-btn:active { transform: scale(0.90); background: #2D1F4D; border-color: #8B5CF6; }
+  .mic-btn {
+    width: 100%; padding: 16px; border-radius: 12px; border: 2px solid #3B2766;
+    background: #1B1529; color: #E9D5FF; font-size: 15px; font-weight: 700;
+    cursor: pointer; transition: all 0.2s; display: flex; align-items: center; justify-content: center; gap: 10px;
+  }
+  .mic-btn.active {
+    background: linear-gradient(90deg, #7C3AED, #9333EA);
+    border-color: #C084FC; color: #FFFFFF; box-shadow: 0 0 24px rgba(139, 92, 246, 0.55);
+  }
+  .gain-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 12px; color: #9CA3AF; }
+  .gain-row input[type=range] { flex: 1; accent-color: #8B5CF6; }
+  .vu-wrap { height: 7px; background: #1A1A26; border-radius: 4px; overflow: hidden; margin-top: 10px; }
+  .vu-bar { height: 100%; width: 0%; background: linear-gradient(90deg, #7C3AED, #EC4899); transition: width 0.05s; }
+  .search-row { display: flex; gap: 8px; margin-bottom: 8px; }
+  input[type=text], input[type=password], select {
+    background: #171722; border: 1px solid #2A2A3D; color: #FFF;
+    padding: 11px; border-radius: 8px; font-size: 14px; outline: none; width: 100%;
+  }
+  input[type=text]:focus, input[type=password]:focus { border-color: #8B5CF6; }
+  .dueto-row { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
+  .btn-go {
+    background: linear-gradient(90deg, #7C3AED, #9333EA); color: #FFF; border: none; padding: 0 16px;
+    border-radius: 8px; font-weight: 700; font-size: 14px; cursor: pointer; white-space: nowrap;
+  }
+  .btn-ctrl {
+    background: #1C1C2A; border: 1px solid #32324A; color: #E9D5FF;
+    padding: 12px; border-radius: 9px; font-size: 13px; font-weight: 700; cursor: pointer; flex: 1;
+  }
+  .btn-ctrl:active { background: #6D28D9; color: #FFF; }
+  .result-item, .queue-item, .rank-item {
+    background: #171722; border: 1px solid #252536; border-radius: 9px;
+    padding: 10px; margin-top: 7px; display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  }
+  .result-title { font-size: 13px; color: #E5E7EB; line-height: 1.3; }
+  .quem-tag { font-size: 11px; color: #A78BFA; font-weight: 700; margin-top: 2px; }
+  .score-pill {
+    background: #24173D; color: #E9D5FF; border: 1px solid #7C3AED;
+    padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: 800;
+  }
+  .btn-add {
+    background: #271942; color: #C4B5FD; border: 1px solid #7C3AED;
+    padding: 7px 12px; border-radius: 7px; font-size: 12px; font-weight: 700; white-space: nowrap;
+  }
+  .status-txt { font-size: 12px; color: #9CA3AF; text-align: center; margin-top: 6px; }
+  #loginOverlay {
+    position: fixed; inset: 0; background: rgba(9, 9, 13, 0.96);
+    display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 999;
+  }
+  .login-box {
+    background: #12121A; border: 1px solid #2D2D44; border-radius: 16px;
+    padding: 24px; width: 100%; max-width: 380px; text-align: center;
+  }
+  .login-box h2 { margin: 10px 0 6px; font-size: 20px; color: #FFFFFF; }
+  .login-box p { margin: 0 0 18px; font-size: 13px; color: #9CA3AF; }
+</style>
+</head>
+<body>
+  <div id="loginOverlay">
+    <div class="login-box">
+      <span class="badge">KARAOKÊ JAM</span>
+      <h2>Quem vai cantar?</h2>
+      <p>Seu nome aparecerá na fila, no mixer e no ranking da noite.</p>
+      <input id="nomeInput" type="text" maxlength="20" placeholder="Digite seu nome ou apelido..." onkeypress="if(event.key==='Enter') entrarNaSala()">
+      <button class="btn-go" style="width:100%; padding:14px; margin-top:12px; font-size:15px;" onclick="entrarNaSala()">Entrar na Sala</button>
+    </div>
+  </div>
+
+  <div class="header">
+    <span class="badge">KARAOKÊ JAM</span>
+    <span id="userPill" class="user-pill" onclick="trocarNome()">👤 Convidado ✎</span>
+  </div>
+
+  <div class="tabs">
+    <button id="tabBtnPalco" class="tab-btn active" onclick="mudarAba('palco')">🎤 Palco & Fila</button>
+    <button id="tabBtnHost" class="tab-btn" onclick="mudarAba('host')">🎛 Mesa Host (PIN)</button>
+  </div>
+
+  <div id="abaPalco">
+    <div class="card">
+      <div class="title">Palco ao Vivo & Reações da Plateia</div>
+      <div class="lyrics-box">
+        <div id="lyricNow" class="lyric-now">♪ Aguardando música com letra...</div>
+        <div id="lyricNext" class="lyric-next"></div>
+      </div>
+      <div class="react-bar">
+        <button class="react-btn" onclick="enviarReacao('🔥', 1)">🔥</button>
+        <button class="react-btn" onclick="enviarReacao('👏', 1)">👏</button>
+        <button class="react-btn" onclick="enviarReacao('❤️', 1)">❤️</button>
+        <button class="react-btn" onclick="enviarReacao('😂', 0)">😂</button>
+        <button class="react-btn" onclick="enviarReacao('🍅', -1)">🍅</button>
+      </div>
+      <div id="reactStatus" class="status-txt">Toque nos emojis para reagir na TV e influenciar a nota!</div>
+    </div>
+
+    <div class="card">
+      <div class="title">Microfone Sem Fio (PCM Tempo Real)</div>
+      <button id="btnMic" class="mic-btn" onclick="toggleMic()">🎤 Tocar para Ligar Microfone</button>
+      <div class="gain-row">
+        <span>Ganho:</span>
+        <input id="micGain" type="range" min="20" max="150" value="80" oninput="atualizarGanhoLocal(this.value)">
+        <span id="gainLabel" style="width:38px; text-align:right; color:#E9D5FF;">80%</span>
+      </div>
+      <div class="vu-wrap"><div id="vuBar" class="vu-bar"></div></div>
+      <div id="micInfo" class="status-txt">Silêncio > 45s ativa Auto-Mute automaticamente</div>
+    </div>
+
+    <div class="card">
+      <div class="title">Pedir Música na Fila</div>
+      <div class="search-row">
+        <input id="queryInput" type="text" placeholder="Nome da música ou artista..." onkeypress="if(event.key==='Enter') buscar()">
+        <button class="btn-go" onclick="buscar()">Buscar</button>
+      </div>
+      <select id="modoIa" style="font-size:13px;">
+        <option value="false">🎤 Karaokê Pronto (Rápido)</option>
+        <option value="true">🤖 IA: Remover Voz + Letra + Voz Guia</option>
+      </select>
+      <div class="dueto-row">
+        <input id="duetoInput" type="text" maxlength="20" placeholder="🤝 Modo Dueto: nome do parceiro(a) (opcional)" style="font-size:13px; padding:9px;">
+      </div>
+      <div id="resultados"></div>
+    </div>
+
+    <div class="card">
+      <div class="title">Próximas na Fila (Escalonamento Justo)</div>
+      <div id="filaLista"><div class="status-txt">Carregando fila...</div></div>
+    </div>
+
+    <div class="card">
+      <div class="title">🏆 Ranking da Noite</div>
+      <div id="rankingLista"><div class="status-txt">Nenhuma pontuação registrada ainda</div></div>
+    </div>
+  </div>
+
+  <div id="abaHost" style="display:none;">
+    <div id="hostLoginCard" class="card">
+      <div class="title">Acesso do Anfitrião</div>
+      <p style="font-size:13px; color:#9CA3AF; margin-top:0;">Digite o PIN de 4 dígitos exibido no card <b>SALA JAM</b> na tela do PC:</p>
+      <div class="search-row">
+        <input id="hostPinInput" type="password" inputmode="numeric" maxlength="4" placeholder="PIN (ex: 4821)">
+        <button class="btn-go" onclick="autenticarHost()">Desbloquear</button>
+      </div>
+      <div id="hostPinErro" class="status-txt" style="color:#F87171;"></div>
+    </div>
+
+    <div id="hostPainel" style="display:none;">
+      <div class="card">
+        <div class="title">Transporte & Tom da Faixa</div>
+        <div style="display:flex; gap:8px; margin-bottom:10px;">
+          <button class="btn-ctrl" onclick="comandoHost({ action: 'pause_toggle' })">⏯ Pausar / Play</button>
+          <button class="btn-ctrl" onclick="comandoHost({ action: 'skip' })">⏭ Pular Música</button>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <button class="btn-ctrl" onclick="comandoHost({ action: 'pitch_delta', delta: -1 })">-1 Semitom</button>
+          <span id="hostSemitonsBadge" style="min-width:54px; text-align:center; font-weight:800; color:#C4B5FD;">0 st</span>
+          <button class="btn-ctrl" onclick="comandoHost({ action: 'pitch_delta', delta: 1 })">+1 Semitom</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="title">Mixer Master Remoto</div>
+        <div class="gain-row">
+          <span style="width:82px;">Base:</span>
+          <input id="hostVolBase" type="range" min="0" max="100" value="60" onchange="comandoHost({ action: 'vol_base', val: parseInt(this.value) })">
+        </div>
+        <div class="gain-row">
+          <span style="width:82px;">Mic PC:</span>
+          <input id="hostVolMicLocal" type="range" min="0" max="150" value="85" onchange="comandoHost({ action: 'vol_mic_local', val: parseInt(this.value) })">
+        </div>
+        <div class="gain-row">
+          <span style="width:82px;">Celulares:</span>
+          <input id="hostVolMicWifi" type="range" min="0" max="150" value="85" onchange="comandoHost({ action: 'vol_mic_wifi', val: parseInt(this.value) })">
+        </div>
+        <div class="gain-row">
+          <span style="width:82px;">Voz Guia:</span>
+          <input id="hostVolGuia" type="range" min="0" max="60" value="0" onchange="comandoHost({ action: 'vol_guia', val: parseInt(this.value) })">
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="title">Microfones Conectados</div>
+        <div id="hostClientesLista"><div class="status-txt">Nenhum celular conectado</div></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+let nomeUsuario = localStorage.getItem('karaoke_jam_nome') || '';
+let hostPin = sessionStorage.getItem('karaoke_host_pin') || '';
+let audioCtx = null;
+let micStream = null;
+let workletNode = null;
+let scriptNode = null;
+let ws = null;
+let micAtivo = false;
+let ganhoAtual = 0.80;
+let ultimoEnvioReacao = 0;
+
+const WORKLET_CODE = `
+class PcmSenderProcessor extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this.gain = 0.80;
+    this.port.onmessage = (e) => {
+      if (e.data && typeof e.data.gain === 'number') {
+        this.gain = e.data.gain;
+      }
+    };
+  }
+  process(inputs) {
+    const input = inputs[0];
+    if (input && input[0]) {
+      const ch = input[0];
+      const out = new Int16Array(ch.length);
+      let sum = 0;
+      for (let i = 0; i < ch.length; i++) {
+        let s = ch[i] * this.gain;
+        if (s > 0.98) s = 0.98;
+        else if (s < -0.98) s = -0.98;
+        sum += s * s;
+        out[i] = s < 0 ? s * 32768 : s * 32767;
+      }
+      const rms = Math.sqrt(sum / ch.length);
+      this.port.postMessage({ pcm: out.buffer, rms: rms }, [out.buffer]);
+    }
+    return true;
+  }
+}
+registerProcessor('pcm-sender', PcmSenderProcessor);
+`;
+
+function mudarAba(aba) {
+  document.getElementById('abaPalco').style.display = aba === 'palco' ? 'block' : 'none';
+  document.getElementById('abaHost').style.display = aba === 'host' ? 'block' : 'none';
+  document.getElementById('tabBtnPalco').classList.toggle('active', aba === 'palco');
+  document.getElementById('tabBtnHost').classList.toggle('active', aba === 'host');
+  if (aba === 'host' && hostPin) {
+    document.getElementById('hostLoginCard').style.display = 'none';
+    document.getElementById('hostPainel').style.display = 'block';
+  }
+}
+
+async function autenticarHost() {
+  const pin = document.getElementById('hostPinInput').value.trim();
+  const res = await fetch('/api/host', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ pin: pin, action: 'ping' })
+  });
+  const data = await res.json();
+  if (data.ok) {
+    hostPin = pin;
+    sessionStorage.setItem('karaoke_host_pin', pin);
+    document.getElementById('hostPinErro').innerText = '';
+    document.getElementById('hostLoginCard').style.display = 'none';
+    document.getElementById('hostPainel').style.display = 'block';
+  } else {
+    document.getElementById('hostPinErro').innerText = 'PIN inválido. Confira o número na tela do PC.';
+  }
+}
+
+async function comandoHost(payload) {
+  if (!hostPin) return;
+  const res = await fetch('/api/host', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(Object.assign({ pin: hostPin }, payload))
+  });
+  const data = await res.json();
+  if (!data.ok) {
+    hostPin = '';
+    sessionStorage.removeItem('karaoke_host_pin');
+    document.getElementById('hostLoginCard').style.display = 'block';
+    document.getElementById('hostPainel').style.display = 'none';
+  } else {
+    atualizarEstadoSala();
+  }
+}
+
+function aplicarNomeUI() {
+  if (nomeUsuario) {
+    document.getElementById('loginOverlay').style.display = 'none';
+    document.getElementById('userPill').innerText = '👤 ' + nomeUsuario + ' ✎';
+  } else {
+    document.getElementById('loginOverlay').style.display = 'flex';
+  }
+}
+
+function entrarNaSala() {
+  const val = document.getElementById('nomeInput').value.trim();
+  if (!val) return;
+  nomeUsuario = val;
+  localStorage.setItem('karaoke_jam_nome', nomeUsuario);
+  aplicarNomeUI();
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({ type: 'rename', nome: nomeUsuario }));
+  }
+}
+
+function trocarNome() {
+  document.getElementById('nomeInput').value = nomeUsuario;
+  document.getElementById('loginOverlay').style.display = 'flex';
+}
+
+async function enviarReacao(emoji, peso) {
+  const agora = Date.now();
+  if (agora - ultimoEnvioReacao < 350) return;
+  ultimoEnvioReacao = agora;
+  document.getElementById('reactStatus').innerText = `Você enviou ${emoji} para o palco!`;
+  try {
+    await fetch('/api/react', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ emoji: emoji, peso: peso, quem: nomeUsuario || 'Convidado' })
+    });
+  } catch (e) {}
+}
+
+function atualizarGanhoLocal(val) {
+  ganhoAtual = parseInt(val, 10) / 100.0;
+  document.getElementById('gainLabel').innerText = val + '%';
+  if (workletNode) {
+    workletNode.port.postMessage({ gain: ganhoAtual });
+  }
+}
+
+async function toggleMic() {
+  const btn = document.getElementById('btnMic');
+  const info = document.getElementById('micInfo');
+
+  if (micAtivo) {
+    micAtivo = false;
+    if (workletNode) { workletNode.disconnect(); workletNode = null; }
+    if (scriptNode) { scriptNode.disconnect(); scriptNode = null; }
+    if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
+    if (audioCtx) { await audioCtx.close(); audioCtx = null; }
+    if (ws) { ws.close(); ws = null; }
+    btn.classList.remove('active');
+    btn.innerHTML = '🎤 Tocar para Ligar Microfone';
+    document.getElementById('vuBar').style.width = '0%';
+    info.innerText = 'Microfone desligado';
+    return;
+  }
+
+  try {
+    micStream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        channelCount: 1,
+        sampleRate: 48000,
+        echoCancellation: false,
+        noiseSuppression: true,
+        autoGainControl: false
+      }
+    });
+
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)({
+      sampleRate: 48000,
+      latencyHint: 'interactive'
+    });
+    const sr = audioCtx.sampleRate;
+    const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const wsUrl = `${proto}//${window.location.host}/ws/mic?sr=${sr}&nome=${encodeURIComponent(nomeUsuario || 'Convidado')}`;
+
+    ws = new WebSocket(wsUrl);
+    ws.binaryType = 'arraybuffer';
+
+    ws.onopen = async () => {
+      micAtivo = true;
+      btn.classList.add('active');
+      btn.innerHTML = '🔴 AO VIVO • ' + nomeUsuario.toUpperCase();
+      info.innerText = `Transmitindo PCM Int16 @ ${sr} Hz`;
+
+      const source = audioCtx.createMediaStreamSource(micStream);
+
+      if (audioCtx.audioWorklet) {
+        const blob = new Blob([WORKLET_CODE], { type: 'application/javascript' });
+        const modUrl = URL.createObjectURL(blob);
+        await audioCtx.audioWorklet.addModule(modUrl);
+        workletNode = new AudioWorkletNode(audioCtx, 'pcm-sender');
+        workletNode.port.postMessage({ gain: ganhoAtual });
+        workletNode.port.onmessage = (e) => {
+          if (!micAtivo || !ws || ws.readyState !== WebSocket.OPEN) return;
+          document.getElementById('vuBar').style.width = Math.min(100, e.data.rms * 420) + '%';
+          if (ws.bufferedAmount < 4096) {
+            ws.send(e.data.pcm);
+          }
+        };
+        source.connect(workletNode);
+      } else {
+        scriptNode = audioCtx.createScriptProcessor(512, 1, 1);
+        scriptNode.onaudioprocess = (e) => {
+          if (!micAtivo || !ws || ws.readyState !== WebSocket.OPEN) return;
+          const input = e.inputBuffer.getChannelData(0);
+          const out = new Int16Array(input.length);
+          let sum = 0;
+          for (let i = 0; i < input.length; i++) {
+            let s = Math.max(-0.98, Math.min(0.98, input[i] * ganhoAtual));
+            sum += s * s;
+            out[i] = s < 0 ? s * 32768 : s * 32767;
+          }
+          const rms = Math.sqrt(sum / input.length);
+          document.getElementById('vuBar').style.width = Math.min(100, rms * 420) + '%';
+          if (ws.bufferedAmount < 4096) {
+            ws.send(out.buffer);
+          }
+        };
+        source.connect(scriptNode);
+        scriptNode.connect(audioCtx.destination);
+      }
+    };
+
+    ws.onclose = () => { if (micAtivo) toggleMic(); };
+    ws.onerror = () => { info.innerText = 'Falha na conexão WebSocket.'; };
+  } catch (err) {
+    info.innerText = 'Permissão de microfone negada: ' + err.message;
+  }
+}
+
+async function buscar() {
+  const q = document.getElementById('queryInput').value.trim();
+  const ia = document.getElementById('modoIa').value === 'true';
+  if (!q) return;
+
+  const box = document.getElementById('resultados');
+  box.innerHTML = '<div class="status-txt">Pesquisando no YouTube...</div>';
+
+  const res = await fetch('/api/search', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ query: q, usar_ia: ia })
+  });
+  const data = await res.json();
+
+  if (!data.resultados || data.resultados.length === 0) {
+    box.innerHTML = '<div class="status-txt">Nenhum vídeo encontrado.</div>';
+    return;
+  }
+
+  box.innerHTML = '';
+  data.resultados.forEach(item => {
+    const div = document.createElement('div');
+    div.className = 'result-item';
+    div.innerHTML = `<div class="result-title">${item.title}</div>`;
+    const btn = document.createElement('button');
+    btn.className = 'btn-add';
+    btn.innerText = '+ Fila';
+    btn.onclick = async () => {
+      btn.disabled = true;
+      btn.innerText = 'Na Fila!';
+      const parceiro = document.getElementById('duetoInput').value.trim();
+      await fetch('/api/queue', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: item.title,
+          url: item.url,
+          usar_ia: ia,
+          quem: nomeUsuario || 'Convidado',
+          dueto_com: parceiro
+        })
+      });
+      atualizarEstadoSala();
+    };
+    div.appendChild(btn);
+    box.appendChild(div);
+  });
+}
+
+async function atualizarEstadoSala() {
+  try {
+    const res = await fetch('/api/state');
+    const data = await res.json();
+
+    const nowEl = document.getElementById('lyricNow');
+    const nextEl = document.getElementById('lyricNext');
+    if (data.letra && data.letra.atual) {
+      nowEl.innerText = data.letra.atual;
+      nextEl.innerText = data.letra.proxima || '';
+    } else {
+      nowEl.innerText = data.tocando ? '♪ Cantando (vídeo com letra na tela) ♪' : '♪ Aguardando próxima música...';
+      nextEl.innerText = '';
+    }
+
+    const filaEl = document.getElementById('filaLista');
+    if (!data.fila || data.fila.length === 0) {
+      filaEl.innerHTML = '<div class="status-txt">Fila vazia no momento</div>';
+    } else {
+      filaEl.innerHTML = data.fila.map((f, i) => `
+        <div class="queue-item">
+          <div>
+            <div class="result-title">#${i+1} ${f.titulo}</div>
+            <div class="quem-tag">${f.dueto ? '🤝' : '👤'} ${f.cantores_label} • ${f.etapa}</div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    const rankEl = document.getElementById('rankingLista');
+    if (!data.ranking || data.ranking.length === 0) {
+      rankEl.innerHTML = '<div class="status-txt">Cante uma música até o fim para pontuar!</div>';
+    } else {
+      const medalhas = ['🥇', '🥈', '🥉'];
+      rankEl.innerHTML = data.ranking.map((r, i) => `
+        <div class="rank-item">
+          <div class="result-title">${medalhas[i] || '#' + (i+1)} <b>${r.nome}</b> <span style="color:#9CA3AF; font-size:11px;">(${r.musicas}x)</span></div>
+          <span class="score-pill">${r.melhor} pts</span>
+        </div>
+      `).join('');
+    }
+
+    if (hostPin && data.host) {
+      const st = data.host.semitons;
+      document.getElementById('hostSemitonsBadge').innerText = (st > 0 ? '+' : '') + st + ' st';
+      const hc = document.getElementById('hostClientesLista');
+      if (!data.host.clientes || data.host.clientes.length === 0) {
+        hc.innerHTML = '<div class="status-txt">Nenhum celular conectado</div>';
+      } else {
+        hc.innerHTML = data.host.clientes.map(c => `
+          <div class="queue-item">
+            <div class="result-title">🎤 <b>${c.nome}</b> ${c.auto_muted ? '<span style="color:#FBBF24; font-size:11px;">(Auto-Mute)</span>' : ''}</div>
+            <button class="btn-add" style="${c.muted ? 'background:#7F1D1D; border-color:#EF4444; color:#FCA5A5;' : ''}"
+              onclick="comandoHost({ action: 'toggle_mute', cid: '${c.cid}' })">
+              ${c.muted ? 'Desmutar' : 'Mutar'}
+            </button>
+          </div>
+        `).join('');
+      }
+    }
+  } catch (e) {}
+}
+
+aplicarNomeUI();
+setInterval(atualizarEstadoSala, 750);
+atualizarEstadoSala();
+</script>
+</body>
+</html>

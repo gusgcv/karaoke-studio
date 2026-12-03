@@ -1,0 +1,23 @@
+# Ambientes e Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Build / Empacotamento
+build/
+dist/
+*.spec
+
+# Cache e temporários do Karaokê
+cache_karaoke/
+faixa_*
+karaoke_atual.*
+instrumental.*
+temp_demucs_*/
+
+# Certificados SSL locais e cookies
+*.pem
+cookies.txt
