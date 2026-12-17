@@ -141,17 +141,13 @@ def obter_opcoes_base_ytdlp() -> dict:
         'quiet': True,
         'no_warnings': True,
         'noplaylist': True,
-        'extractor_args': {
-            'youtube': {
-                'player_client': ['android', 'tv_embedded', 'web'],
-            }
-        },
+        'cachedir': False,
+        'sleep_interval_requests': 1,
     }
     caminho_cookies = os.path.join(obter_pasta_base(), "cookies.txt")
     if os.path.exists(caminho_cookies):
         opcoes['cookiefile'] = caminho_cookies
     return opcoes
-
 
 def garantir_ffmpeg():
     global _FFMPEG_CONFIGURADO
@@ -607,10 +603,42 @@ class KaraokeWindow(QMainWindow):
     sinal_reacao_recebida = Signal(str, int, str)
     sinal_comando_host = Signal(dict)
 
+    def _alternar_maximizar(self):
+        if self.isMaximized():
+            self.showNormal()
+            self.btn_max.setText("□")
+        else:
+            self.showMaximized()
+            self.btn_max.setText("❐")
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.LeftButton and event.position().y() <= self.top_bar.height():
+            self._arrastando_janela = True
+            self._pos_mouse_janela = event.globalPosition().toPoint() - self.frameGeometry().topLeft()
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event):
+        if self._arrastando_janela and self._pos_mouse_janela is not None and not self.isMaximized():
+            self.move(event.globalPosition().toPoint() - self._pos_mouse_janela)
+            event.accept()
+            return
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        self._arrastando_janela = False
+        self._pos_mouse_janela = None
+        super().mouseReleaseEvent(event)
+
     def __init__(self):
         super().__init__()
         self.setWindowTitle("KARAOKÊ STUDIO PRO • Fila Justa, Voz Guia & Host PIN")
         self.resize(1360, 860)
+        self.setWindowFlags(Qt.Window | Qt.FramelessWindowHint)
+        self.setAttribute(Qt.WA_TranslucentBackground, False)
+        self._arrastando_janela = False
+        self._pos_mouse_janela = None
         self._aplicar_estilo_global()
         self._limpar_temporarios_antigos()
         obter_pasta_cache()
@@ -643,7 +671,8 @@ class KaraokeWindow(QMainWindow):
         self.vst_tipo = VST_TIPO
         if VST_PATH:
             try:
-                self.autotune = load_plugin(VST_PATH)
+                print(f"Carregando VST3: {VST_PATH}...")
+                self.autotune = load_plugin(VST_PATH, initialization_timeout=5.0)
                 self._set_vst_param(
                     ["live_mode", "low_latency", "zero_latency", "fast_mode", "disable_lookahead"],
                     1.0,
@@ -656,7 +685,8 @@ class KaraokeWindow(QMainWindow):
                     self._set_vst_param(["min_frequency"], 110.0)
                     self._set_vst_param(["quality"], 0.0)
             except Exception as e:
-                print(f"Aviso: Falha ao carregar VST3 ({e})")
+                print(f"Aviso: Falha ou timeout ao carregar VST3 ({e}). Iniciando sem Autotune.")
+                self.autotune = None
                 self.vst_tipo = "nenhum"
         self.autotune_ativo = self.autotune is not None
         self.ambiencia_ativa = True
@@ -852,14 +882,20 @@ class KaraokeWindow(QMainWindow):
                     loop = asyncio.get_event_loop()
 
                     def _buscar():
-                        with yt_dlp.YoutubeDL(opcoes) as ydl:
-                            info = ydl.extract_info(f"ytsearch6:{termo}", download=False)
-                            resultados = []
-                            for e in info.get('entries', []):
-                                if e:
-                                    url = e.get("url") or f"https://www.youtube.com/watch?v={e['id']}"
-                                    resultados.append({"title": e["title"], "url": url})
-                            return resultados
+                        try:
+                            with yt_dlp.YoutubeDL(opcoes) as ydl:
+                                info = ydl.extract_info(f"ytsearch6:{termo}", download=False)
+                        except Exception:
+                            opcoes_fb = dict(opcoes)
+                            opcoes_fb.pop('cookiesfrombrowser', None)
+                            with yt_dlp.YoutubeDL(opcoes_fb) as ydl:
+                                info = ydl.extract_info(f"ytsearch6:{termo}", download=False)
+                        resultados = []
+                        for e in info.get('entries', []):
+                            if e:
+                                url = e.get("url") or f"https://www.youtube.com/watch?v={e['id']}"
+                                resultados.append({"title": e["title"], "url": url})
+                        return resultados
 
                     res = await loop.run_in_executor(None, _buscar)
                     return {"resultados": res}
@@ -1023,73 +1059,200 @@ class KaraokeWindow(QMainWindow):
 
     def _aplicar_estilo_global(self):
         self.setStyleSheet("""
-            QMainWindow, QWidget { background-color: #09090D; color: #F3F4F6; font-family: 'Segoe UI'; }
-            QFrame#TopBar { background-color: #111118; border-bottom: 1px solid #1F1F2E; }
-            QFrame#RackCard { background-color: #12121A; border: 1px solid #222232; border-radius: 12px; }
-            QFrame#SubModule { background-color: #171722; border: 1px solid #262638; border-radius: 9px; }
-            QLabel#BadgeLogo {
-                background-color: #24173D; color: #C4B5FD; border: 1px solid #6D28D9;
-                border-radius: 6px; padding: 4px 10px; font-size: 11px; font-weight: 800; letter-spacing: 1.2px;
+            QMainWindow, QWidget {
+                background-color: #08080C;
+                color: #F4F4F8;
+                font-family: 'Segoe UI Variable', 'Segoe UI', 'Inter', sans-serif;
             }
-            QLabel#ModuleTitle { color: #A78BFA; font-size: 11px; font-weight: 700; letter-spacing: 1px; }
+            QFrame#TopBar {
+                background-color: #0E0E15;
+                border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+            }
+            QFrame#RackCard {
+                background-color: #101018;
+                border: 1px solid rgba(255, 255, 255, 0.06);
+                border-radius: 14px;
+            }
+            QFrame#SubModule {
+                background-color: #14141E;
+                border: 1px solid rgba(255, 255, 255, 0.06);
+                border-radius: 11px;
+            }
+            QLabel#BadgeLogo {
+                background-color: rgba(124, 58, 237, 0.18);
+                color: #DDD6FE;
+                border: 1px solid rgba(139, 92, 246, 0.45);
+                border-radius: 7px;
+                padding: 5px 12px;
+                font-size: 11px;
+                font-weight: 800;
+                letter-spacing: 1.4px;
+            }
+            QLabel#ModuleTitle {
+                color: #A78BFA;
+                font-size: 10px;
+                font-weight: 800;
+                letter-spacing: 1.2px;
+            }
             QLabel#TimePill {
-                background-color: #1A1A26; border: 1px solid #2A2A3D; border-radius: 5px;
-                padding: 3px 8px; color: #E5E7EB; font-family: 'Consolas', monospace; font-size: 12px;
+                background-color: rgba(255, 255, 255, 0.04);
+                border: 1px solid rgba(255, 255, 255, 0.08);
+                border-radius: 6px;
+                padding: 3px 8px;
+                color: #E5E7EB;
+                font-family: 'Consolas', monospace;
+                font-size: 11px;
             }
             QLineEdit {
-                padding: 9px 14px; font-size: 13px; background-color: #171722;
-                color: #FFFFFF; border: 1px solid #2A2A3D; border-radius: 8px;
+                padding: 9px 14px;
+                font-size: 13px;
+                background-color: #151520;
+                color: #FFFFFF;
+                border: 1px solid rgba(255, 255, 255, 0.08);
+                border-radius: 9px;
             }
-            QLineEdit:focus { border: 1px solid #8B5CF6; background-color: #1B1B28; }
+            QLineEdit:focus {
+                border: 1px solid #8B5CF6;
+                background-color: #1A1A27;
+            }
             QComboBox {
-                background-color: #171722; color: #E5E7EB; border: 1px solid #2A2A3D;
-                border-radius: 7px; padding: 6px 10px; font-size: 12px; font-weight: 600;
+                background-color: #151520;
+                color: #E5E7EB;
+                border: 1px solid rgba(255, 255, 255, 0.08);
+                border-radius: 8px;
+                padding: 6px 10px;
+                font-size: 12px;
+                font-weight: 600;
             }
-            QComboBox:hover { border-color: #8B5CF6; }
+            QComboBox:hover { border-color: rgba(167, 139, 250, 0.6); }
             QComboBox QAbstractItemView {
-                background-color: #171722; color: #FFFFFF; selection-background-color: #8B5CF6;
+                background-color: #14141E;
+                color: #FFFFFF;
+                border: 1px solid rgba(255, 255, 255, 0.1);
+                selection-background-color: #7C3AED;
             }
             QPushButton {
-                padding: 8px 12px; font-size: 12px; font-weight: 600;
-                background-color: #1D1D2B; color: #E5E7EB; border: 1px solid #2E2E42; border-radius: 7px;
+                padding: 7px 12px;
+                font-size: 12px;
+                font-weight: 600;
+                background-color: rgba(255, 255, 255, 0.05);
+                color: #E5E7EB;
+                border: 1px solid rgba(255, 255, 255, 0.08);
+                border-radius: 8px;
             }
-            QPushButton:hover { background-color: #28283B; border-color: #8B5CF6; color: #FFFFFF; }
-            QPushButton:disabled { color: #4B4B63; background-color: #13131C; border-color: #1D1D29; }
+            QPushButton:hover {
+                background-color: rgba(139, 92, 246, 0.16);
+                border-color: rgba(167, 139, 250, 0.55);
+                color: #FFFFFF;
+            }
+            QPushButton:pressed {
+                background-color: rgba(139, 92, 246, 0.28);
+            }
+            QPushButton:disabled {
+                color: #4B4B63;
+                background-color: rgba(255, 255, 255, 0.02);
+                border-color: rgba(255, 255, 255, 0.03);
+            }
             QPushButton#BtnRoxo {
-                background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #7C3AED, stop:1 #9333EA);
-                color: #FFFFFF; border: none; padding: 9px 18px; font-weight: 700;
+                background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #7C3AED, stop:1 #A855F7);
+                color: #FFFFFF;
+                border: none;
+                padding: 9px 18px;
+                font-weight: 700;
+                border-radius: 9px;
             }
             QPushButton#BtnRoxo:hover {
-                background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #8B5CF6, stop:1 #A855F7);
+                background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #8B5CF6, stop:1 #C084FC);
             }
             QPushButton#BtnPreset {
-                padding: 4px 8px; font-size: 11px; background-color: #1E1E2C;
-                border: 1px solid #2E2E44; border-radius: 5px; color: #C4B5FD;
+                padding: 4px 8px;
+                font-size: 11px;
+                background-color: rgba(255, 255, 255, 0.04);
+                border: 1px solid rgba(255, 255, 255, 0.08);
+                border-radius: 6px;
+                color: #C4B5FD;
             }
-            QPushButton#BtnPreset:hover { background-color: #6D28D9; color: #FFFFFF; }
+            QPushButton#BtnPreset:hover {
+                background-color: #7C3AED;
+                border-color: #7C3AED;
+                color: #FFFFFF;
+            }
+            QPushButton#BtnWin {
+                background: transparent;
+                border: none;
+                color: #9CA3AF;
+                font-size: 14px;
+                font-weight: 700;
+                border-radius: 6px;
+                padding: 0;
+            }
+            QPushButton#BtnWin:hover {
+                background-color: rgba(255, 255, 255, 0.08);
+                color: #FFFFFF;
+            }
+            QPushButton#BtnWinClose {
+                background: transparent;
+                border: none;
+                color: #9CA3AF;
+                font-size: 14px;
+                font-weight: 700;
+                border-radius: 6px;
+                padding: 0;
+            }
+            QPushButton#BtnWinClose:hover {
+                background-color: #EF4444;
+                color: #FFFFFF;
+            }
             QListWidget {
-                background-color: #0E0E14; border: 1px solid #20202E;
-                border-radius: 8px; padding: 6px; font-size: 12px; outline: none;
+                background-color: #0B0B11;
+                border: 1px solid rgba(255, 255, 255, 0.06);
+                border-radius: 10px;
+                padding: 6px;
+                font-size: 12px;
+                outline: none;
             }
             QListWidget::item {
-                padding: 8px; border-radius: 7px; margin-bottom: 4px;
-                background-color: #161621; border: 1px solid #222233; color: #E5E7EB;
+                padding: 9px;
+                border-radius: 8px;
+                margin-bottom: 4px;
+                background-color: #14141E;
+                border: 1px solid rgba(255, 255, 255, 0.05);
+                color: #E5E7EB;
             }
-            QListWidget::item:selected { background-color: #271942; border: 1px solid #8B5CF6; color: #FFFFFF; }
-            QSlider::groove:horizontal { height: 6px; background-color: #222232; border-radius: 3px; }
+            QListWidget::item:hover {
+                background-color: #1B1B29;
+                border-color: rgba(139, 92, 246, 0.35);
+            }
+            QListWidget::item:selected {
+                background-color: rgba(124, 58, 237, 0.22);
+                border: 1px solid #8B5CF6;
+                color: #FFFFFF;
+            }
+            QSlider::groove:horizontal {
+                height: 5px;
+                background-color: rgba(255, 255, 255, 0.08);
+                border-radius: 3px;
+            }
             QSlider::sub-page:horizontal {
-                background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #6D28D9, stop:1 #A855F7);
+                background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #7C3AED, stop:1 #EC4899);
                 border-radius: 3px;
             }
             QSlider::handle:horizontal {
-                background-color: #F3E8FF; border: 2px solid #8B5CF6;
-                width: 14px; height: 14px; margin: -5px 0; border-radius: 8px;
+                background-color: #FFFFFF;
+                border: 2px solid #8B5CF6;
+                width: 13px;
+                height: 13px;
+                margin: -5px 0;
+                border-radius: 7px;
             }
             QProgressBar#VuMeter {
-                background-color: #14141E; border: 1px solid #262638; border-radius: 4px; height: 8px;
+                background-color: rgba(255, 255, 255, 0.05);
+                border: 1px solid rgba(255, 255, 255, 0.08);
+                border-radius: 4px;
+                height: 8px;
             }
             QProgressBar#VuMeter::chunk {
-                background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #6D28D9, stop:0.7 #A855F7, stop:1 #EC4899);
+                background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #7C3AED, stop:0.65 #A855F7, stop:1 #EC4899);
                 border-radius: 3px;
             }
         """)
@@ -1118,6 +1281,31 @@ class KaraokeWindow(QMainWindow):
         lbl_logo = QLabel("KARAOKÊ STUDIO")
         lbl_logo.setObjectName("BadgeLogo")
         layout_top.addWidget(lbl_logo)
+
+        # Separador sutil + controles de janela integrados
+        sep = QFrame()
+        sep.setFixedSize(1, 24)
+        sep.setStyleSheet("background-color: rgba(255, 255, 255, 0.08); border: none;")
+        layout_top.addWidget(sep)
+
+        btn_min = QPushButton("—")
+        btn_min.setObjectName("BtnWin")
+        btn_min.setFixedSize(32, 28)
+        btn_min.clicked.connect(self.showMinimized)
+
+        self.btn_max = QPushButton("□")
+        self.btn_max.setObjectName("BtnWin")
+        self.btn_max.setFixedSize(32, 28)
+        self.btn_max.clicked.connect(self._alternar_maximizar)
+
+        btn_close = QPushButton("✕")
+        btn_close.setObjectName("BtnWinClose")
+        btn_close.setFixedSize(32, 28)
+        btn_close.clicked.connect(self.close)
+
+        layout_top.addWidget(btn_min)
+        layout_top.addWidget(self.btn_max)
+        layout_top.addWidget(btn_close)
 
         self.input_musica = QLineEdit()
         self.input_musica.setPlaceholderText("Pesquisar música no YouTube (ex: Goosebumps, Evidências)...")
@@ -1740,7 +1928,7 @@ class KaraokeWindow(QMainWindow):
         parceiro_dueto = self.faixa_atual.get("dueto_com", "").strip()
         label_exibicao = self.faixa_atual.get("cantores_label", cantor_principal)
 
-        taxa_participacao = min(1.0, self.blocos_cantados_afinados / max(1.0, self.blocos_ativos_musica * 0.32))
+        taxa_participacao = min(1.0, self.blocos_cantados_afinados / max(1.0, self.blocos_ativos_musica * 0.50))
 
         if self.blocos_cantados_afinados < 5 or taxa_participacao < 0.03:
             nota_final = int(round(max(10.0, taxa_participacao * 350.0)))
@@ -1751,10 +1939,11 @@ class KaraokeWindow(QMainWindow):
             precisao_media = self.soma_precisao_cents / max(1, self.blocos_cantados_afinados)
             taxa_na_escala = min(1.0, self.blocos_na_escala / max(1, self.blocos_cantados_afinados))
 
-            nota_tecnica = (precisao_media * 0.55) + (taxa_na_escala * 0.45)
-            fator_presenca = 0.65 + (0.35 * taxa_participacao)
-            bonus_plateia = max(-3.0, min(5.0, self.saldo_reacoes_faixa * 0.8))
+            nota_tecnica = (precisao_media * 0.50) + (taxa_na_escala * 0.50)
+            fator_presenca = 0.50 + (0.50 * taxa_participacao)
+            bonus_plateia = max(-5.0, min(8.0, self.saldo_reacoes_faixa * 1.0))
             nota_bruta = ((nota_tecnica * 100.0) * fator_presenca) + bonus_plateia
+            nota_final = int(round(min(100.0, max(20.0, nota_bruta))))
 
             nota_final = int(round(min(100.0, max(35.0, nota_bruta))))
             pct_afinacao = int(round(min(100.0, precisao_media * 100)))
@@ -2159,9 +2348,15 @@ class KaraokeWindow(QMainWindow):
             opcoes = obter_opcoes_base_ytdlp()
             opcoes['extract_flat'] = True
             termo_busca = query if usar_ia_vocal else f"{query} karaoke"
-            with yt_dlp.YoutubeDL(opcoes) as ydl:
-                info = ydl.extract_info(f"ytsearch8:{termo_busca}", download=False)
-                entradas = [e for e in info.get('entries', []) if e]
+            try:
+                with yt_dlp.YoutubeDL(opcoes) as ydl:
+                    info = ydl.extract_info(f"ytsearch8:{termo_busca}", download=False)
+            except Exception:
+                opcoes_fb = dict(opcoes)
+                opcoes_fb.pop('cookiesfrombrowser', None)
+                with yt_dlp.YoutubeDL(opcoes_fb) as ydl:
+                    info = ydl.extract_info(f"ytsearch8:{termo_busca}", download=False)
+            entradas = [e for e in info.get('entries', []) if e]
             self.sinal_resultados_busca.emit(entradas, usar_ia_vocal)
         except Exception as e:
             traceback.print_exc()
@@ -2274,7 +2469,7 @@ class KaraokeWindow(QMainWindow):
 
                 opcoes = obter_opcoes_base_ytdlp()
                 opcoes.update({
-                    'format': 'bestvideo[height<=720][ext=mp4]+bestaudio[ext=m4a]/best[height<=720]/best',
+                    'format': 'bestvideo[height<=720]+bestaudio/best[height<=720]/best',
                     'merge_output_format': 'mp4',
                     'outtmpl': f"{item['prefixo']}.%(ext)s",
                     'retries': 5,
@@ -2282,13 +2477,28 @@ class KaraokeWindow(QMainWindow):
                     'socket_timeout': 20,
                     'concurrent_fragment_downloads': 2,
                 })
-                with yt_dlp.YoutubeDL(opcoes) as ydl:
-                    ydl.download([item["url"]])
+                clientes_tentativa = [
+                    None,
+                    {'youtube': {'player_client': ['android_vr']}},
+                    {'youtube': {'player_client': ['tv_embedded']}},
+                ]
+                ultimo_erro = None
+                for args_extrator in clientes_tentativa:
+                    try:
+                        opcoes_tentativa = dict(opcoes)
+                        if args_extrator is not None:
+                            opcoes_tentativa['extractor_args'] = args_extrator
+                            opcoes_tentativa['format'] = 'best[height<=720]/best'
+                        with yt_dlp.YoutubeDL(opcoes_tentativa) as ydl:
+                            ydl.download([item["url"]])
+                        ultimo_erro = None
+                        break
+                    except Exception as e_dl:
+                        ultimo_erro = e_dl
+                        time.sleep(1.5)
 
-                if item["cancelado"]:
-                    for f in glob.glob(f"{item['prefixo']}*"):
-                        remover_caminho_seguro(f)
-                    return
+                if ultimo_erro is not None:
+                    raise ultimo_erro
 
                 candidatos = [
                     f for f in glob.glob(f"{item['prefixo']}.*")
@@ -2887,13 +3097,11 @@ class KaraokeWindow(QMainWindow):
 
                 self.blocos_cantados_afinados += 1
                 desvio_semitons = abs(midi_cantado - nota_arred)
-                precisao_bloco = max(0.35, 1.0 - max(0.0, desvio_semitons - 0.12) * 1.4)
+                precisao_bloco = max(0.0, 1.0 - max(0.0, desvio_semitons - 0.08) * 2.2)
                 self.soma_precisao_cents += precisao_bloco
 
-                if na_escala:
-                    self.blocos_na_escala += 1.0
-                elif ((nota_mod - 1) % 12 in self.notas_escala_atual) or ((nota_mod + 1) % 12 in self.notas_escala_atual):
-                    self.blocos_na_escala += 0.55
+        if na_escala:
+            self.blocos_na_escala += 1.0
 
     def atualizar_interface_tempo_real(self):
         if self.stream is not None and not self.stream.active:
